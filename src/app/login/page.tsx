@@ -4,9 +4,9 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LockSimple } from "@phosphor-icons/react";
 
-// 접속 코드: 숫자 6자리
+// 접속 코드: 숫자 8자리(전화 뒷자리 기반) 또는 6자리(기존 무작위 코드)
 function formatCodeInput(raw: string): string {
-  return raw.replace(/[^0-9]/g, "").slice(0, 6);
+  return raw.replace(/[^0-9]/g, "").slice(0, 8);
 }
 
 function LoginForm() {
@@ -65,7 +65,7 @@ function LoginForm() {
               setCode(formatCodeInput(e.target.value));
               setError("");
             }}
-            placeholder="숫자 6자리"
+            placeholder="접속 코드"
             // biome-ignore lint/a11y/noAutofocus: intentional focus on single-field login form
             autoFocus
             className="flex h-11 w-full rounded-md border bg-background px-3 py-2 text-center font-mono text-lg tracking-[0.5em] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -73,7 +73,7 @@ function LoginForm() {
           {error && <p className="text-sm text-destructive">{error}</p>}
           <button
             type="submit"
-            disabled={submitting || code.length !== 6}
+            disabled={submitting || (code.length !== 6 && code.length !== 8)}
             className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-light disabled:opacity-50"
           >
             {submitting ? "확인 중..." : "접속"}

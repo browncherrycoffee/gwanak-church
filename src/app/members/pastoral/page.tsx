@@ -54,6 +54,14 @@ function hasViewPermission(): boolean {
   return false;
 }
 
+// 심방 내용 모아보기(digest)는 관리자·목사·장로만 — 서버(/api/pastoral/digest)가 다시 검증
+function hasDigestPermission(): boolean {
+  const info = getAuthInfo();
+  if (!info || !info.authenticated) return false;
+  if (info.isAdmin) return true;
+  return info.roleGrade === "목사" || info.roleGrade === "장로";
+}
+
 // ─── 날짜 포맷 ─────────────────────────────────────────────────────────────
 
 function formatDate(iso: string | null): string {
@@ -631,7 +639,17 @@ export default function PastoralListPage() {
 
       <main className="mx-auto max-w-3xl px-4 py-8">
         <div className="mb-6 flex items-center justify-between">
-          <h1 className="text-xl font-bold">심방 목록</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl font-bold">심방 목록</h1>
+            {hasDigestPermission() && (
+              <Link
+                href="/members/pastoral/digest"
+                className="rounded-full border px-3 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              >
+                내용 모아보기
+              </Link>
+            )}
+          </div>
           {!dataLoading && (
             <span className="text-sm text-muted-foreground">총 {records.length}건</span>
           )}

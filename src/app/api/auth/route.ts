@@ -61,7 +61,9 @@ export async function POST(request: Request) {
   }
   const { code } = (body && typeof body === "object" ? body : {}) as { code?: string };
 
-  if (!code || typeof code !== "string" || code.length > 20 || normalizeCode(code).length !== 6) {
+  // 6자리: 기존 무작위 코드(뒷자리 중복자 등), 8자리: 전화 뒷4자리 기반 코드 (2026-12-10 전환)
+  const codeLen = !code || typeof code !== "string" ? 0 : normalizeCode(code).length;
+  if (!code || typeof code !== "string" || code.length > 20 || (codeLen !== 6 && codeLen !== 8)) {
     await recordLoginAttempt(ip, false);
     await delay(1000);
     return NextResponse.json({ error: "접속 코드가 올바르지 않습니다." }, { status: 401 });

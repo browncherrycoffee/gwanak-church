@@ -384,6 +384,28 @@ check("9", "전체", "성도 상세도 동일 API 경유 (별도 상세 API 없�
   });
 }
 
+// ─── 심방 내용 모아보기(digest): 관리자·목사·장로만 (2026-12-10 담임목사 요청) ──
+{
+  const pastorRes = await req("pastor", "GET", "/api/pastoral/digest");
+  const elderRes = await req("elder", "GET", "/api/pastoral/digest");
+  const adminRes = await req("admin", "GET", "/api/pastoral/digest");
+  const deaconRes = await req("deacon", "GET", "/api/pastoral/digest");
+  const staffRes = await req("staff", "GET", "/api/pastoral/digest");
+  const joRes = await req("joLeader", "GET", "/api/pastoral/digest");
+  const allowOk = pastorRes.status === 200 && elderRes.status === 200 && adminRes.status === 200;
+  const denyOk = deaconRes.status === 403 && staffRes.status === 403 && joRes.status === 403;
+  // 거부 응답에 심방 정보가 조금도 실리지 않는지 (건수 포함)
+  const noLeak = !deaconRes.json?.records && !staffRes.json?.records;
+  check("심방모아보기", "전등급", "목사·장로·관리자 200, 집사·행정지원·조장 403 (정보 무유출)",
+    allowOk && denyOk && noLeak,
+    `허용 ${pastorRes.status}/${elderRes.status}/${adminRes.status}, 거부 ${deaconRes.status}/${staffRes.status}/${joRes.status}`);
+
+  // 기존 심방 목록 권한은 불변: 집사는 여전히 /api/pastoral 열람 가능
+  const deaconList = await req("deacon", "GET", "/api/pastoral");
+  check("심방모아보기-기존불변", "집사", "기존 심방 목록(/api/pastoral)은 집사 열람 유지",
+    deaconList.status === 200, `${deaconList.status}`);
+}
+
 // ─── 18. 기존 정상 기능: 성도 조회·심방 작성·기도 작성 ────────────────────────
 {
   const addPrayerOk = await req("pastor", "POST", "/api/prayers", { memberId: memberIds.G, content: "목사가 미지정 성도에게 추가" });
