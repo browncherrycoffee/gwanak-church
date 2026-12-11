@@ -56,8 +56,8 @@ if (newHashes.size !== convert.length) {
   process.exit(1);
 }
 const convertIds = new Set(convert.map((c) => c.id));
-const keptHashRows = await sql`
-  SELECT code_hash FROM app_users WHERE status = 'active' AND id <> ALL(${sql.array([...convertIds], "uuid")})`;
+const allActive = await sql`SELECT id, code_hash FROM app_users WHERE status = 'active'`;
+const keptHashRows = allActive.filter((u) => !convertIds.has(u.id));
 for (const k of keptHashRows) {
   if (newHashes.has(k.code_hash)) {
     console.error("중단: 새 코드가 유지되는 기존 코드와 충돌");
@@ -97,9 +97,8 @@ for (const c of convert) {
 // 세션은 건드리지 않는다 — 기존 접속 유지, 새 로그인부터 새 코드 사용
 
 // 검증: 전환 대상 전원의 DB 해시가 기대 해시와 일치하는가
-const verify = await sql`
-  SELECT id, code_hash FROM app_users WHERE id = ANY(${sql.array([...convertIds], "uuid")})`;
-const hashById = new Map(verify.map((v) => [v.id, v.code_hash]));
+const verifyAll = await sql`SELECT id, code_hash FROM app_users WHERE status = 'active'`;
+const hashById = new Map(verifyAll.filter((v) => convertIds.has(v.id)).map((v) => [v.id, v.code_hash]));
 const bad = convert.filter((c) => hashById.get(c.id) !== hashCode(c.newCode));
 console.log(`\n적용 완료: ${done}명 | 검증: ${bad.length === 0 ? "전원 일치" : `불일치 ${bad.length}명!`}`);
 await sql.end();
