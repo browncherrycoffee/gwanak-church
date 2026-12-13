@@ -7,6 +7,8 @@ import {
   ArrowLeft,
   Plus,
   CaretUp,
+  CaretDown,
+  CaretRight,
   PencilSimple,
   Trash,
   Check,
@@ -14,6 +16,7 @@ import {
   Lock,
 } from "@phosphor-icons/react";
 import { getMembers, subscribe, getAuthInfo, loadAuthInfo, subscribeAuth, subscribeServerUpdate } from "@/lib/member-store";
+import { PASTORAL_SHARED_TEMPLATE } from "@/lib/pastoral-template";
 
 // ─── 타입 정의 ─────────────────────────────────────────────────────────────
 
@@ -189,6 +192,7 @@ function RecordCard({
   onUpdated: () => void;
   onDeleted: () => void;
 }) {
+  const [open, setOpen] = useState(false); // 기본 접힘: 이름·심방일·작성자만 노출
   const [editingShared, setEditingShared] = useState(false);
   const [sharedDraft, setSharedDraft] = useState(record.sharedContent ?? "");
   const [visitedAtDraft, setVisitedAtDraft] = useState(record.visitedAt ?? "");
@@ -240,53 +244,71 @@ function RecordCard({
     }
   }
 
+  const isOpen = open || editingShared || !!confirmDelete;
+
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3">
-      {/* 헤더: 이름, 심방일, 작성자 */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-0.5">
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <Link
-              href={`/members/${record.memberId}`}
-              className="font-semibold text-base hover:text-primary transition-colors"
-            >
-              {memberName}
-            </Link>
-            {record.visitedAt && (
-              <span className="text-xs text-muted-foreground">{formatDate(record.visitedAt)}</span>
+    <div className="rounded-lg border bg-card">
+      {/* 헤더: 접힘 상태엔 이름·심방일·작성자만. 누르면 상세 펼침 */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => !editingShared && setOpen((v) => !v)}
+          className="flex flex-1 items-center gap-2 p-4 text-left hover:bg-muted/50 transition-colors rounded-lg"
+          aria-expanded={isOpen}
+        >
+          {isOpen
+            ? <CaretDown weight="bold" className="h-4 w-4 shrink-0 text-primary" />
+            : <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-muted-foreground" />}
+          <span className="font-semibold text-base">{memberName}</span>
+          {record.visitedAt && (
+            <span className="text-xs text-muted-foreground">{formatDate(record.visitedAt)}</span>
+          )}
+          <span className="text-xs text-muted-foreground">· {record.authorName} 작성</span>
+          {!isOpen && record.privateNotes.length > 0 && (
+            <Lock weight="fill" className="h-3.5 w-3.5 text-amber-500" />
+          )}
+        </button>
+        {isOpen && !editingShared && (record.canEdit || record.canDelete) && (
+          <div className="flex items-center gap-1 shrink-0 pr-3">
+            {record.canEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSharedDraft(record.sharedContent ?? "");
+                  setVisitedAtDraft(record.visitedAt ?? "");
+                  setEditingShared(true);
+                }}
+                className="rounded-md p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              >
+                <PencilSimple weight="regular" className="h-4 w-4" />
+              </button>
+            )}
+            {record.canDelete && (
+              <button
+                type="button"
+                onClick={() => deleteRecord(false)}
+                disabled={deleting}
+                className="rounded-md p-2 text-muted-foreground hover:text-destructive hover:bg-secondary transition-colors"
+              >
+                <Trash weight="regular" className="h-4 w-4" />
+              </button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">{record.authorName} 작성</p>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
-          {record.canEdit && !editingShared && (
-            <button
-              type="button"
-              onClick={() => {
-                setSharedDraft(record.sharedContent ?? "");
-                setVisitedAtDraft(record.visitedAt ?? "");
-                setEditingShared(true);
-              }}
-              className="rounded-md p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-            >
-              <PencilSimple weight="regular" className="h-4 w-4" />
-            </button>
-          )}
-          {record.canDelete && (
-            <button
-              type="button"
-              onClick={() => deleteRecord(false)}
-              disabled={deleting}
-              className="rounded-md p-2 text-muted-foreground hover:text-destructive hover:bg-secondary transition-colors"
-            >
-              <Trash weight="regular" className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* 공유 내용 */}
-      {editingShared ? (
+      {/* 상세: 펼쳤을 때만 */}
+      {isOpen && (
+      <div className="px-4 pb-4 space-y-3">
+        <Link
+          href={`/members/${record.memberId}`}
+          className="inline-block text-xs text-primary hover:underline"
+        >
+          {memberName} 성도 정보 보기
+        </Link>
+
+        {/* 공유 내용 */}
+        {editingShared ? (
         <div className="space-y-2">
           <input
             type="date"
@@ -322,9 +344,9 @@ function RecordCard({
           </div>
         </div>
       ) : (
-        record.sharedContent && (
-          <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap">{record.sharedContent}</p>
-        )
+        record.sharedContent
+          ? <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap">{record.sharedContent}</p>
+          : <p className="text-sm text-muted-foreground">공유 심방기록 없음</p>
       )}
 
       {/* 비공개 메모 */}
@@ -366,6 +388,8 @@ function RecordCard({
       {error && !editingShared && !confirmDelete && (
         <p className="text-sm text-destructive">{error}</p>
       )}
+      </div>
+      )}
     </div>
   );
 }
@@ -377,7 +401,7 @@ function AddRecordForm({ onAdded }: { onAdded: () => void }) {
   const [open, setOpen] = useState(false);
   const [memberId, setMemberId] = useState("");
   const [visitedAt, setVisitedAt] = useState(todayIso());
-  const [sharedContent, setSharedContent] = useState("");
+  const [sharedContent, setSharedContent] = useState(PASTORAL_SHARED_TEMPLATE);
   const [privateNote, setPrivateNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -409,7 +433,7 @@ function AddRecordForm({ onAdded }: { onAdded: () => void }) {
       setOpen(false);
       setMemberId("");
       setVisitedAt(todayIso());
-      setSharedContent("");
+      setSharedContent(PASTORAL_SHARED_TEMPLATE);
       setPrivateNote("");
       onAdded();
     } finally {

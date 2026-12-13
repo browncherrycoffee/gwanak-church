@@ -91,10 +91,10 @@ for (const k of ["admin", "pastor"]) {
   const prayers = await prayerList("elder");
   const records = await pastoralList("elder");
   const notes = notesOf(records);
-  const onlyOwn = notes.every((n) => n.authorName === "장로테스트");
-  check("2", "장로", "기도제목 전체(8)·공유 심방 열람, 남의 비공개 메모 차단",
-    prayers.length === 8 && onlyOwn && notes.length === 1,
-    `기도 ${prayers.length}, 보이는 메모 ${notes.length}(본인 것만: ${onlyOwn})`);
+  // 2026-12-13: 장로는 전체 심방 + 모든 비공개 메모(3) 열람 (관리자·목사와 동일)
+  check("2", "장로", "기도제목 전체(8)·전체 심방 + 모든 비공개 메모(3) 열람",
+    prayers.length === 8 && notes.length === 3,
+    `기도 ${prayers.length}, 보이는 메모 ${notes.length}(기대 3)`);
 }
 
 // ─── 3·4. 리더 아닌 집사: 전체 성도·공유 심방, 같은 조 기도만 열람(추가·수정 거부) ─

@@ -56,6 +56,7 @@ import {
   deletePrayer,
 } from "@/lib/prayer-store";
 import { formatDate } from "@/lib/utils";
+import { PASTORAL_SHARED_TEMPLATE } from "@/lib/pastoral-template";
 
 // GET /api/pastoral 응답 형태 (서버가 권한 필터를 끝낸 결과)
 interface PastoralNote {
@@ -95,8 +96,9 @@ export default function MemberDetailPage({
   const [editingPrayerId, setEditingPrayerId] = useState<string | null>(null);
   const [editingPrayerText, setEditingPrayerText] = useState("");
   const [showVisitForm, setShowVisitForm] = useState(false);
+  // 심방 공유기록 기본 양식 (안효상 장로님 양식 참고)
   const [visitDate, setVisitDate] = useState("");
-  const [visitShared, setVisitShared] = useState("");
+  const [visitShared, setVisitShared] = useState(PASTORAL_SHARED_TEMPLATE);
   const [visitPrivate, setVisitPrivate] = useState("");
   const [visitError, setVisitError] = useState<string | null>(null);
   const [editingVisitId, setEditingVisitId] = useState<string | null>(null);
@@ -242,7 +244,7 @@ export default function MemberDetailPage({
       }
       setVisitError(null);
       setVisitDate("");
-      setVisitShared("");
+      setVisitShared(PASTORAL_SHARED_TEMPLATE);
       setVisitPrivate("");
       setShowVisitForm(false);
       loadPastoral();
@@ -761,7 +763,7 @@ export default function MemberDetailPage({
                   variant="ghost"
                   size="sm"
                   className="h-9 px-3 text-sm"
-                  onClick={() => { setShowVisitForm((v) => !v); setVisitDate(""); setVisitShared(""); setVisitPrivate(""); setVisitError(null); }}
+                  onClick={() => { setShowVisitForm((v) => !v); setVisitDate(""); setVisitShared(PASTORAL_SHARED_TEMPLATE); setVisitPrivate(""); setVisitError(null); }}
                 >
                   <Plus weight="bold" className="h-3.5 w-3.5 mr-1" />
                   추가
@@ -808,7 +810,7 @@ export default function MemberDetailPage({
                       variant="outline"
                       size="sm"
                       className="h-9 text-sm"
-                      onClick={() => { setShowVisitForm(false); setVisitDate(""); setVisitShared(""); setVisitPrivate(""); setVisitError(null); }}
+                      onClick={() => { setShowVisitForm(false); setVisitDate(""); setVisitShared(PASTORAL_SHARED_TEMPLATE); setVisitPrivate(""); setVisitError(null); }}
                     >
                       취소
                     </Button>

@@ -185,10 +185,11 @@ export function canDeletePastoral(user: AuthUser): boolean {
   return user.isAdmin;
 }
 
-// 비공개 심방메모: 작성자 본인, 관리자, 담임목사(목사 등급)
+// 비공개 심방메모 열람: 관리자·목사·장로는 전체, 그 외는 작성자 본인만
+// (2026-12-13 담임목사 결정 — 목사·장로·관리자는 비공개 메모까지 전부 열람).
 export function canViewPastoralNote(user: AuthUser, noteAuthorUserId: string): boolean {
   if (user.isAdmin) return true;
-  if (user.roleGrade === "목사") return true;
+  if (user.roleGrade === "목사" || user.roleGrade === "장로") return true;
   return noteAuthorUserId === user.id;
 }
 
