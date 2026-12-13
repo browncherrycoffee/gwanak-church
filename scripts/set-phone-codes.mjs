@@ -26,7 +26,7 @@ console.log(`대상 DB: ${db} | 모드: ${COMMIT ? "실제 적용" : "리허설(
 // 제직만 대상 (2026-12-13 담임목사 결정): 목회자(목사·강도사·전도사)+장로+집사.
 // 그 외('없음' 등급)는 전화번호 코드를 쓰지 않는다.
 const rows = await sql`
-  SELECT u.id, u.display_name, u.is_admin, u.code_hash,
+  SELECT u.id, u.display_name, u.role_grade, u.title, u.is_admin, u.code_hash,
          right(regexp_replace(m.phone, '[^0-9]', '', 'g'), 4) AS last4
   FROM app_users u
   JOIN members m ON m.id = u.member_id
@@ -35,45 +35,56 @@ const rows = await sql`
     AND length(regexp_replace(m.phone, '[^0-9]', '', 'g')) >= 8
     AND (u.role_grade IN ('목사', '장로', '집사')
          OR u.title ~ '강도사|전도사|목사')
-  ORDER BY u.display_name`;
+  ORDER BY u.role_grade, u.display_name`;
 
-// 뒷 4자리 중복 그룹 → 전환 제외 (코드가 같아져 본인 식별 불가)
-const byLast4 = new Map();
-for (const r of rows) {
-  const list = byLast4.get(r.last4);
-  if (list) list.push(r);
-  else byLast4.set(r.last4, [r]);
-}
+// 패턴 분기 (2026-12-13 담임목사 결정): 목사·장로·관리자는 집사와 같은 패턴이면
+// 쉽게 노출되므로 "3217 + 뒷4자리" 역순. 그 외 제직(집사·강도사·전도사)은 "뒷4자리 + 3217".
+// 역순 대상 = 심방 모아보기 열람 권한자(관리자·목사·장로)와 동일 집합.
+const isReversed = (u) => u.is_admin || u.role_grade === "목사" || u.role_grade === "장로";
+const SUFFIX = "3217";
+const convert = rows.map((u) => ({
+  ...u,
+  pattern: isReversed(u) ? "역순" : "정순",
+  newCode: isReversed(u) ? `${SUFFIX}${u.last4}` : `${u.last4}${SUFFIX}`,
+}));
 
-const convert = [];
-const skip = [];
-for (const [last4, group] of byLast4) {
-  if (group.length > 1) skip.push(...group);
-  else convert.push({ ...group[0], newCode: `${last4}3217` });
+// 코드 충돌 검사: 같은 코드가 되는 그룹을 찾는다.
+// 담임목사 결정상 "권한이 같은" 사람끼리는 겹쳐도 허용(예: 같은 장로끼리) — 경고만.
+// 등급·관리자 여부가 다른 사람끼리 겹치면 신원이 섞이므로 중단.
+const byCode = new Map();
+for (const c of convert) {
+  const list = byCode.get(c.newCode);
+  if (list) list.push(c);
+  else byCode.set(c.newCode, [c]);
 }
-
-// 새 코드끼리·기존 유지 코드와 해시 충돌이 없는지 최종 확인
-const newHashes = new Set(convert.map((c) => hashCode(c.newCode)));
-if (newHashes.size !== convert.length) {
-  console.error("중단: 새 코드 해시 충돌 — 로직 오류");
-  await sql.end();
-  process.exit(1);
-}
-const convertIds = new Set(convert.map((c) => c.id));
-const allActive = await sql`SELECT id, code_hash FROM app_users WHERE status = 'active'`;
-const keptHashRows = allActive.filter((u) => !convertIds.has(u.id));
-for (const k of keptHashRows) {
-  if (newHashes.has(k.code_hash)) {
-    console.error("중단: 새 코드가 유지되는 기존 코드와 충돌");
-    await sql.end();
-    process.exit(1);
+let fatalCollision = false;
+for (const [, group] of byCode) {
+  if (group.length < 2) continue;
+  const perms = new Set(group.map((g) => `${g.role_grade}|${g.is_admin}`));
+  const names = group.map((g) => g.display_name).join(", ");
+  if (perms.size > 1) {
+    console.error(`중단: 권한이 다른 사용자끼리 코드 충돌 — ${names}`);
+    fatalCollision = true;
+  } else {
+    console.log(`  (경고) 같은 코드 공유 — ${names} (권한 동일, 담임목사 승인 범위)`);
   }
 }
+// 전환 대상이 아닌 활성 사용자(비제직·기존 코드)와도 충돌하면 안 됨
+const convertIds = new Set(convert.map((c) => c.id));
+const allActive = await sql`SELECT id, code_hash FROM app_users WHERE status = 'active'`;
+const newHashSet = new Set(convert.map((c) => hashCode(c.newCode)));
+for (const k of allActive) {
+  if (!convertIds.has(k.id) && newHashSet.has(k.code_hash)) {
+    console.error("중단: 새 코드가 비전환 사용자의 기존 코드와 충돌");
+    fatalCollision = true;
+  }
+}
+if (fatalCollision) { await sql.end(); process.exit(1); }
 
-console.log(`\n전환 대상: ${convert.length}명`);
-for (const c of convert) console.log(`  전환  ${c.display_name}${c.is_admin ? " (관리자)" : ""}`);
-console.log(`\n제외(뒷4자리 중복 → 기존 코드 유지): ${skip.length}명`);
-for (const s of skip) console.log(`  유지  ${s.display_name}`);
+console.log(`\n전환 대상(제직): ${convert.length}명`);
+for (const c of convert) {
+  console.log(`  ${c.pattern}  ${c.role_grade}${c.is_admin ? "★관리자" : ""} ${c.title ? "(" + c.title + ") " : ""}${c.display_name}`);
+}
 
 if (!COMMIT) {
   console.log("\n리허설 완료 — 적용하려면 --commit 으로 다시 실행");
@@ -81,14 +92,16 @@ if (!COMMIT) {
   process.exit(0);
 }
 
-// 복구용 백업: 기존 code_hash만 저장 (코드 아님 — 해시는 pepper 없이는 역산 불가)
+// 복구용 백업: 활성 전원의 기존 code_hash (해시만 — pepper 없이는 역산 불가).
+// 제직만이 아니라 전원을 담아야 '최신 백업'이 완전해져 되돌리기 도구가 안전하다.
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const backupPath = `관악교회 교적부 백업 데이터/code-hash-backup-${stamp}.json`;
+const backupRows = await sql`SELECT id, display_name, code_hash FROM app_users WHERE status = 'active'`;
 writeFileSync(
   backupPath,
-  JSON.stringify(rows.map((r) => ({ id: r.id, name: r.display_name, codeHash: r.code_hash })), null, 2),
+  JSON.stringify(backupRows.map((r) => ({ id: r.id, name: r.display_name, codeHash: r.code_hash })), null, 2),
 );
-console.log(`\n기존 해시 백업: ${backupPath}`);
+console.log(`\n기존 해시 백업(활성 ${backupRows.length}명): ${backupPath}`);
 
 let done = 0;
 for (const c of convert) {
