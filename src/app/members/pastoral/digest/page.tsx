@@ -29,6 +29,8 @@ interface DigestRecord {
 
 const ALLOWED_GRADES = ["목사", "장로"];
 
+// 전체 심방기록 열람은 관리자·목사·장로 (2026-12-13 담임목사 결정).
+// 서버(/api/pastoral/digest)가 최종 판단하며, 여기선 화면 표시용.
 function hasDigestPermission(): boolean {
   const info = getAuthInfo();
   if (!info || !info.authenticated) return false;
@@ -172,7 +174,7 @@ export default function PastoralDigestPage() {
           )}
         </div>
         <p className="mb-5 text-xs text-muted-foreground">
-          관리자·목사님·장로님만 열람할 수 있는 읽기 전용 페이지입니다.
+          관리자·목사님·장로님만 열람할 수 있는 읽기 전용 페이지입니다. (전체 심방기록)
         </p>
 
         {/* 검색 */}

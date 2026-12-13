@@ -151,6 +151,21 @@ export function canAddPastoral(user: AuthUser): boolean {
   return canViewPastoral(user);
 }
 
+// 심방 목록에서 이 사용자가 볼 수 있는 범위 (2026-12-13 담임목사 결정)
+//  - "all":   전체 심방기록 — 관리자(이명건)·유해신 목사님·장로님
+//  - "units": 담당(조장·부서장) 조·부서 성도의 심방기록만 — 명시적 담당 사역자(안광우·김인용)
+//  - "own":   본인이 작성한 심방기록만 — 집사·행정지원(류영협) 등
+// ※ 관리자는 모든 것이 가능(전체 열람). 집사는 본인 작성만. 류영협(행정지원·own)은 본인 작성만.
+//    명시적 pastoral_scope(own/units)는 등급보다 우선 — 청년·중고등 담당 사역자 범위 보존.
+export type PastoralListScope = "all" | "own" | "units";
+export function pastoralListScope(user: AuthUser): PastoralListScope {
+  if (user.isAdmin) return "all";
+  if (user.pastoralScope === "own") return "own";
+  if (user.pastoralScope === "units") return "units";
+  if (user.roleGrade === "목사" || user.roleGrade === "장로") return "all";
+  return "own";
+}
+
 // 사용자별 심방 범위 한정: pastoralScope가 'units'이면
 // 자신이 담당(조장·부서장)한 조·부서 성도의 심방기록만 보고 쓸 수 있다.
 // (예: 청년부 담당 사역자는 청년부 성도의 심방기록만)

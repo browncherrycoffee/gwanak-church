@@ -70,14 +70,20 @@ const pastoralList = async (k) => {
 };
 const notesOf = (records) => records.flatMap((r) => r.privateNotes ?? []);
 
-// ─── 1. 관리자·목사: 모든 기도제목 + 모든 비공개 메모 ─────────────────────────
+// ─── 1. 기도제목: 관리자·목사 모두 전체(8) 열람 ──────────────────────────────
 for (const k of ["admin", "pastor"]) {
   const prayers = await prayerList(k);
+  check("1-기도", k === "admin" ? "관리자" : "목사", "모든 기도제목(8) 열람",
+    Array.isArray(prayers) && prayers.length === 8,
+    `기도 ${Array.isArray(prayers) ? prayers.length : prayers}`);
+}
+
+// ─── 1b. 심방: 관리자·목사는 전체 심방 + 모든 비공개 메모(3) 열람 (2026-12-13) ──
+for (const k of ["admin", "pastor"]) {
   const records = await pastoralList(k);
-  check("1", k === "admin" ? "관리자" : "목사", "모든 기도제목(8)과 모든 비공개 메모(3) 열람",
-    Array.isArray(prayers) && prayers.length === 8 &&
+  check("1-심방", k === "admin" ? "관리자" : "목사", "전체 심방 + 모든 비공개 메모(3) 열람",
     Array.isArray(records) && notesOf(records).length === 3,
-    `기도 ${Array.isArray(prayers) ? prayers.length : prayers}, 메모 ${Array.isArray(records) ? notesOf(records).length : records}`);
+    `메모 ${Array.isArray(records) ? notesOf(records).length : records}`);
 }
 
 // ─── 2. 장로: 기도 전체 + 공유 심방, 남의 비공개 메모는 불가 ──────────────────
@@ -384,7 +390,7 @@ check("9", "전체", "성도 상세도 동일 API 경유 (별도 상세 API 없�
   });
 }
 
-// ─── 심방 내용 모아보기(digest): 관리자·목사·장로만 (2026-12-10 담임목사 요청) ──
+// ─── 심방 전체열람(digest): 목사·장로만 (2026-12-13 담임목사 결정 — 관리자도 제외) ──
 {
   const pastorRes = await req("pastor", "GET", "/api/pastoral/digest");
   const elderRes = await req("elder", "GET", "/api/pastoral/digest");
@@ -396,14 +402,21 @@ check("9", "전체", "성도 상세도 동일 API 경유 (별도 상세 API 없�
   const denyOk = deaconRes.status === 403 && staffRes.status === 403 && joRes.status === 403;
   // 거부 응답에 심방 정보가 조금도 실리지 않는지 (건수 포함)
   const noLeak = !deaconRes.json?.records && !staffRes.json?.records;
-  check("심방모아보기", "전등급", "목사·장로·관리자 200, 집사·행정지원·조장 403 (정보 무유출)",
+  check("심방전체열람", "전등급", "관리자·목사·장로 200, 집사·행정지원·조장 403 (정보 무유출)",
     allowOk && denyOk && noLeak,
-    `허용 ${pastorRes.status}/${elderRes.status}/${adminRes.status}, 거부 ${deaconRes.status}/${staffRes.status}/${joRes.status}`);
+    `허용 관${adminRes.status}/목${pastorRes.status}/장${elderRes.status}, 거부 집${deaconRes.status}/행${staffRes.status}/조${joRes.status}`);
 
-  // 기존 심방 목록 권한은 불변: 집사는 여전히 /api/pastoral 열람 가능
+  // 집사는 심방 목록 접근은 되지만(200) 본인이 작성한 기록만 보인다 (2026-12-13).
+  // pastor가 G 성도에게 심방 작성 → deacon에게는 안 보여야 함(작성자가 pastor).
+  await req("pastor", "POST", "/api/pastoral", { memberId: memberIds.G, sharedContent: "목사 작성 심방(집사 비노출 확인용)" });
+  const deaconMe = await req("deacon", "GET", "/api/auth");
+  const dName = deaconMe.json?.displayName;
   const deaconList = await req("deacon", "GET", "/api/pastoral");
-  check("심방모아보기-기존불변", "집사", "기존 심방 목록(/api/pastoral)은 집사 열람 유지",
-    deaconList.status === 200, `${deaconList.status}`);
+  const recs = deaconList.json?.records ?? [];
+  const allOwn = Array.isArray(recs) && recs.every((r) => r.authorName === dName);
+  check("집사심방본인만", "집사", "집사는 심방 목록 200이나 본인 작성 기록만 열람(타인 작성 비노출)",
+    deaconList.status === 200 && allOwn,
+    `목록 ${deaconList.status}, 내가 보는 ${recs.length}건 전부 본인작성=${allOwn}`);
 }
 
 // ─── 18. 기존 정상 기능: 성도 조회·심방 작성·기도 작성 ────────────────────────

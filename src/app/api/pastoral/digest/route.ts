@@ -7,9 +7,9 @@ import { canViewPastoralNote } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/pastoral/digest — 심방 내용 모아보기 (읽기 전용).
-// 열람: 관리자·목사·장로만 (2026-12-10 담임목사 요청). 집사·행정지원은 403 —
-// 기존 /api/pastoral(심방기록 목록·작성)의 권한은 그대로 두고, 이 경로만 좁다.
+// GET /api/pastoral/digest — 심방 내용 모아보기 (읽기 전용, 전체 심방기록).
+// 열람: 관리자(이명건)·유해신 목사님·장로님 (2026-12-13 담임목사 결정).
+// 집사·행정지원(류영협)은 403 — 본인 작성 심방만 기존 목록에서 열람.
 function canViewDigest(user: { isAdmin: boolean; roleGrade: string }): boolean {
   return user.isAdmin || user.roleGrade === "목사" || user.roleGrade === "장로";
 }

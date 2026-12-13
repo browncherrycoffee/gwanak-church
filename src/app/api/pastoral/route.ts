@@ -3,7 +3,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { pastoralRecords, pastoralNotes, appUsers, members } from "@/db/schema";
 import { getAuthUser } from "@/lib/server-auth";
-import { canViewPastoral, canAddPastoral, canViewPastoralNote, pastoralMemberAllowed, loadMemberUnits } from "@/lib/permissions";
+import { canViewPastoral, canAddPastoral, canViewPastoralNote, pastoralMemberAllowed, pastoralListScope, loadMemberUnits } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -25,12 +25,13 @@ export async function GET() {
       .from(pastoralRecords)
       .orderBy(sql`${pastoralRecords.createdAt} DESC`);
 
-    // 사용자별 심방 범위 한정
+    // 사용자별 심방 범위 한정 (단일 규칙: permissions.pastoralListScope)
+    const scope = pastoralListScope(user);
     let records = allRecords;
-    if (!user.isAdmin && user.pastoralScope === "own") {
-      // 본인이 작성한 기록만 (예: 행정지원 등급의 심방 사역자)
+    if (scope === "own") {
+      // 본인이 작성한 기록만 (행정지원 심방 사역자 + 집사 — 2026-12-13 담임목사 결정)
       records = allRecords.filter((r) => r.authorUserId === user.id);
-    } else if (!user.isAdmin && user.pastoralScope === "units") {
+    } else if (scope === "units") {
       const unitMap = await loadMemberUnits([...new Set(allRecords.map((r) => r.memberId))]);
       records = allRecords.filter((r) => {
         const u = unitMap.get(r.memberId);

@@ -54,7 +54,8 @@ function hasViewPermission(): boolean {
   return false;
 }
 
-// 심방 내용 모아보기(digest)는 관리자·목사·장로만 — 서버(/api/pastoral/digest)가 다시 검증
+// 심방 내용 모아보기(digest)=전체 심방기록 열람은 관리자·목사·장로 (2026-12-13 결정).
+// 서버(/api/pastoral/digest)가 최종 검증.
 function hasDigestPermission(): boolean {
   const info = getAuthInfo();
   if (!info || !info.authenticated) return false;
