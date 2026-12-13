@@ -25,6 +25,7 @@ import {
   X,
   CaretDown,
   CaretUp,
+  CaretRight,
   LockSimple,
   Car,
 } from "@phosphor-icons/react";
@@ -103,6 +104,8 @@ export default function MemberDetailPage({
   const [editingVisitText, setEditingVisitText] = useState("");
   const [showAllPrayers, setShowAllPrayers] = useState(false);
   const [showAllVisits, setShowAllVisits] = useState(false);
+  // 심방 기록 펼침 상태 (기본 접힘: 날짜·작성자만 보이고, 누르면 상세 노출)
+  const [expandedVisits, setExpandedVisits] = useState<Set<string>>(new Set());
   const [pastoralRecords, setPastoralRecords] = useState<PastoralRecord[]>([]);
   const [pastoralDenied, setPastoralDenied] = useState(false);
 
@@ -828,11 +831,60 @@ export default function MemberDetailPage({
                 );
                 const totalVisits = sortedVisits.length;
 
-                const renderVisitItem = (visit: (typeof sortedVisits)[number]) => (
-                  <div key={visit.id} className="space-y-2">
-                    <div className="flex items-start gap-3 group">
-                      <div className="flex-1 min-w-0">
-                        {editingVisitId === visit.id ? (
+                const toggleVisit = (id: string) =>
+                  setExpandedVisits((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                  });
+
+                const renderVisitItem = (visit: (typeof sortedVisits)[number]) => {
+                  const isEditing = editingVisitId === visit.id;
+                  const isOpen = isEditing || expandedVisits.has(visit.id);
+                  return (
+                  <div key={visit.id} className="rounded-md border border-border/60">
+                    {/* 헤더 버튼: 접힌 상태에선 심방일·작성자만 노출, 누르면 상세 펼침 */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => !isEditing && toggleVisit(visit.id)}
+                        className="flex flex-1 items-center gap-2 px-3 py-2.5 text-left hover:bg-muted/50 transition-colors rounded-md"
+                        aria-expanded={isOpen}
+                      >
+                        {isOpen
+                          ? <CaretDown weight="bold" className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          : <CaretRight weight="bold" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                        <span className="text-sm font-medium">
+                          {visit.visitedAt ? formatDate(visit.visitedAt) : "날짜 미기재"}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{visit.authorName}</span>
+                        {!isOpen && visit.privateNotes.length > 0 && (
+                          <LockSimple weight="fill" className="h-3 w-3 text-amber-500" />
+                        )}
+                      </button>
+                      {!isEditing && isOpen && (visit.canEdit || visit.canDelete) && (
+                        <div className="flex gap-0.5 pr-2 shrink-0">
+                          {visit.canEdit && (
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary"
+                              onClick={() => { setEditingVisitId(visit.id); setEditingVisitDate(visit.visitedAt ?? ""); setEditingVisitText(visit.sharedContent ?? ""); }}>
+                              <PencilSimple weight="light" className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          {visit.canDelete && (
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              onClick={() => handleDeleteVisit(visit.id)}>
+                              <Trash weight="light" className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 상세: 펼쳤을 때만 — 공유 심방기록 + 비공개 메모 */}
+                    {isOpen && (
+                      <div className="px-3 pb-3 pt-0 space-y-2">
+                        {isEditing ? (
                           <div className="space-y-1.5">
                             <input
                               type="date"
@@ -858,51 +910,31 @@ export default function MemberDetailPage({
                             </div>
                           </div>
                         ) : (
-                          <>
-                            <p className="text-xs text-muted-foreground mb-0.5">
-                              {visit.visitedAt ? formatDate(visit.visitedAt) : "날짜 미기재"}
-                              <span className="ml-1.5 text-muted-foreground/70">{visit.authorName}</span>
-                            </p>
-                            {visit.sharedContent && (
-                              <p className="text-sm whitespace-pre-wrap">{visit.sharedContent}</p>
-                            )}
-                          </>
+                          visit.sharedContent
+                            ? <p className="text-sm whitespace-pre-wrap">{visit.sharedContent}</p>
+                            : <p className="text-sm text-muted-foreground">공유 심방기록 없음</p>
                         )}
-                      </div>
-                      {editingVisitId !== visit.id && (visit.canEdit || visit.canDelete) && (
-                        <div className="flex gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                          {visit.canEdit && (
-                            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-primary"
-                              onClick={() => { setEditingVisitId(visit.id); setEditingVisitDate(visit.visitedAt ?? ""); setEditingVisitText(visit.sharedContent ?? ""); }}>
-                              <PencilSimple weight="light" className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                          {visit.canDelete && (
-                            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                              onClick={() => handleDeleteVisit(visit.id)}>
-                              <Trash weight="light" className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {/* 비공개 메모 — 서버가 열람 권한을 필터링해서 내려준 것만 표시 */}
-                    {visit.privateNotes.length > 0 && (
-                      <div className="space-y-1.5 pl-3">
-                        {visit.privateNotes.map((note) => (
-                          <div key={note.id} className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
-                            <div className="flex items-center gap-1.5 mb-0.5">
-                              <LockSimple weight="fill" className="h-3 w-3 text-amber-600" />
-                              <Badge variant="outline" className="text-[10px] px-1.5 border-amber-300 text-amber-700">비공개</Badge>
-                              <span className="text-xs text-muted-foreground">{note.authorName}</span>
-                            </div>
-                            <p className="text-sm whitespace-pre-wrap">{note.content}</p>
+
+                        {/* 비공개 메모 — 서버가 열람 권한을 필터링해서 내려준 것만 표시 */}
+                        {visit.privateNotes.length > 0 && (
+                          <div className="space-y-1.5">
+                            {visit.privateNotes.map((note) => (
+                              <div key={note.id} className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
+                                <div className="flex items-center gap-1.5 mb-0.5">
+                                  <LockSimple weight="fill" className="h-3 w-3 text-amber-600" />
+                                  <Badge variant="outline" className="text-[10px] px-1.5 border-amber-300 text-amber-700">비공개</Badge>
+                                  <span className="text-xs text-muted-foreground">{note.authorName}</span>
+                                </div>
+                                <p className="text-sm whitespace-pre-wrap">{note.content}</p>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
                       </div>
                     )}
                   </div>
-                );
+                  );
+                };
 
                 if (!showAllVisits) {
                   const latest = sortedVisits[0]!;
