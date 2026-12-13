@@ -3,9 +3,16 @@
 // - 제외: 뒷 4자리가 다른 활성 사용자와 겹치는 사람 (같은 코드가 되므로) → 기존 코드 유지
 // - 기존 로그인 세션은 삭제하지 않는다 (아무도 끊기지 않음; 새 로그인부터 새 코드)
 // - 보안: 코드 값은 어디에도 출력하지 않는다. 기존 code_hash는 복구용으로 백업 폴더에 저장.
-// 사용법:
-//   리허설: set -a && source .env.local && set +a && node scripts/set-phone-codes.mjs
-//   적용:   ... node scripts/set-phone-codes.mjs --commit
+//
+// ⚠️ AUTH_SECRET은 반드시 `node --env-file` 로 주입할 것. `source <(...)` 로 읽으면
+//    비밀값에 든 셸 특수문자($ 등)가 손상되어 pepper가 달라지고, 그러면 기록한 해시가
+//    런타임과 안 맞아 전원 로그인 불가가 된다 (2026-12-13 실제 사고). 운영 pepper는
+//    .env.local에 없으므로 `vercel env pull` 로 받은 파일을 --env-file 로 쓴다.
+// 사용법 (운영 pepper 포함 파일을 node가 직접 파싱):
+//   vercel env pull /tmp/penv --environment=production --yes
+//   리허설: node --env-file=/tmp/penv scripts/set-phone-codes.mjs
+//   적용:   node --env-file=/tmp/penv scripts/set-phone-codes.mjs --commit
+//   끝나면: rm -f /tmp/penv
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import postgres from "postgres";
@@ -14,7 +21,7 @@ const COMMIT = process.argv.includes("--commit");
 const url = process.env.DATABASE_URL;
 const pepper = process.env.AUTH_SECRET;
 if (!url) { console.error("DATABASE_URL 필요"); process.exit(1); }
-if (!pepper) { console.error("AUTH_SECRET 필요 — 서버와 같은 pepper 없이는 해시가 어긋나 전원 로그인 불가가 된다"); process.exit(1); }
+if (!pepper) { console.error("AUTH_SECRET 필요 — 서버와 같은 pepper 없이는 해시가 어긋나 전원 로그인 불가가 된다. node --env-file 사용(저 위 주의 참고)"); process.exit(1); }
 
 // src/lib/access-codes.ts hashCode와 반드시 동일해야 함
 const hashCode = (code) => createHash("sha256").update(`${pepper}:${code}`).digest("hex");
