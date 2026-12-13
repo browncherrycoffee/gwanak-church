@@ -23,6 +23,8 @@ const sql = postgres(url, { max: 1 });
 const [{ db }] = await sql`SELECT current_database() AS db`;
 console.log(`대상 DB: ${db} | 모드: ${COMMIT ? "실제 적용" : "리허설(변경 없음)"}`);
 
+// 제직만 대상 (2026-12-13 담임목사 결정): 목회자(목사·강도사·전도사)+장로+집사.
+// 그 외('없음' 등급)는 전화번호 코드를 쓰지 않는다.
 const rows = await sql`
   SELECT u.id, u.display_name, u.is_admin, u.code_hash,
          right(regexp_replace(m.phone, '[^0-9]', '', 'g'), 4) AS last4
@@ -31,6 +33,8 @@ const rows = await sql`
   WHERE u.status = 'active'
     AND m.phone IS NOT NULL
     AND length(regexp_replace(m.phone, '[^0-9]', '', 'g')) >= 8
+    AND (u.role_grade IN ('목사', '장로', '집사')
+         OR u.title ~ '강도사|전도사|목사')
   ORDER BY u.display_name`;
 
 // 뒷 4자리 중복 그룹 → 전환 제외 (코드가 같아져 본인 식별 불가)
