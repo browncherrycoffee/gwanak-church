@@ -105,12 +105,19 @@ function DistrictMap({ geoUrl, items, ariaLabel }: { geoUrl: string; items: Stat
 
   const shapes = useMemo(() => {
     if (!geo || geo.length === 0) return null;
+    // 서울은 모두 표시, 경기 등은 성도가 있는 지역만 표시 (성도 없는 외곽은 지도에서 제외해
+    // 지도 범위를 좁혀 서울이 크게 보이도록 함)
+    const feats = geo.filter((f) => {
+      const k = keyOf(f);
+      return k.startsWith("서울 ") || (byKey.get(k)?.count ?? 0) > 0;
+    });
+    if (feats.length === 0) return null;
     let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
     const rings = (f: GeoFeature): number[][][] =>
       f.geometry.type === "Polygon"
         ? (f.geometry.coordinates as number[][][])
         : (f.geometry.coordinates as number[][][][]).flat();
-    for (const f of geo) for (const ring of rings(f)) for (const pt of ring) {
+    for (const f of feats) for (const ring of rings(f)) for (const pt of ring) {
       const lng = pt[0]!, lat = pt[1]!;
       if (lng < minLng) minLng = lng; if (lng > maxLng) maxLng = lng;
       if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat;
@@ -122,7 +129,7 @@ function DistrictMap({ geoUrl, items, ariaLabel }: { geoUrl: string; items: Stat
     const H = Math.round((W * latSpan) / (lngSpan * k));
     const px = (lng: number) => ((lng - minLng) / lngSpan) * W;
     const py = (lat: number) => ((maxLat - lat) / latSpan) * H;
-    const list = geo.map((f) => {
+    const list = feats.map((f) => {
       const rs = rings(f);
       const d = rs.map((ring) => "M" + ring.map((pt) => `${px(pt[0]!).toFixed(1)} ${py(pt[1]!).toFixed(1)}`).join("L") + "Z").join(" ");
       const big = rs.reduce((a, b) => (b.length > a.length ? b : a), rs[0]!);
@@ -136,7 +143,8 @@ function DistrictMap({ geoUrl, items, ariaLabel }: { geoUrl: string; items: Stat
       return { key: keyOf(f), label: labelOf(f), d, cx: sx / big.length, cy: sy / big.length, w, h };
     });
     return { list, W, H };
-  }, [geo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geo, byKey]);
 
   const selected = sel ? byKey.get(sel) : null;
 
