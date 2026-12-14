@@ -130,9 +130,9 @@ function NoteRow({
   return (
     <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 text-base">
       <div className="flex items-center gap-2 mb-1.5">
-        <Lock weight="fill" className="h-4 w-4 text-yellow-600 shrink-0" />
-        <span className="text-sm font-semibold text-yellow-700">비공개</span>
-        <span className="text-sm text-muted-foreground ml-auto">{note.authorName} · {formatDate(note.createdAt.slice(0, 10))}</span>
+        <Lock weight="fill" className="h-5 w-5 text-yellow-600 shrink-0" />
+        <span className="text-base font-semibold text-yellow-700">비공개</span>
+        <span className="text-base text-muted-foreground ml-auto">{note.authorName} · {formatDate(note.createdAt.slice(0, 10))}</span>
         {note.canEdit && !editing && (
           <button
             type="button"
@@ -173,7 +173,7 @@ function NoteRow({
           </div>
         </div>
       ) : (
-        <p className="text-base text-foreground/90 whitespace-pre-wrap leading-relaxed">{note.content}</p>
+        <p className="text-xl text-foreground/90 whitespace-pre-wrap leading-loose">{note.content}</p>
       )}
     </div>
   );
@@ -257,15 +257,15 @@ function RecordCard({
           aria-expanded={isOpen}
         >
           {isOpen
-            ? <CaretDown weight="bold" className="h-5 w-5 shrink-0 text-primary" />
-            : <CaretRight weight="bold" className="h-5 w-5 shrink-0 text-muted-foreground" />}
-          <span className="font-semibold text-xl">{memberName}</span>
+            ? <CaretDown weight="bold" className="h-6 w-6 shrink-0 text-primary" />
+            : <CaretRight weight="bold" className="h-6 w-6 shrink-0 text-muted-foreground" />}
+          <span className="font-semibold text-2xl">{memberName}</span>
           {record.visitedAt && (
-            <span className="text-base text-muted-foreground">{formatDate(record.visitedAt)}</span>
+            <span className="text-lg text-muted-foreground">{formatDate(record.visitedAt)}</span>
           )}
-          <span className="text-base text-muted-foreground">· {record.authorName} 작성</span>
+          <span className="text-lg text-muted-foreground">· {record.authorName} 작성</span>
           {!isOpen && record.privateNotes.length > 0 && (
-            <Lock weight="fill" className="h-4 w-4 text-amber-500" />
+            <Lock weight="fill" className="h-5 w-5 text-amber-500" />
           )}
         </button>
         {isOpen && !editingShared && (record.canEdit || record.canDelete) && (
@@ -280,7 +280,7 @@ function RecordCard({
                 }}
                 className="rounded-md p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
               >
-                <PencilSimple weight="regular" className="h-5 w-5" />
+                <PencilSimple weight="regular" className="h-6 w-6" />
               </button>
             )}
             {record.canDelete && (
@@ -290,7 +290,7 @@ function RecordCard({
                 disabled={deleting}
                 className="rounded-md p-2 text-muted-foreground hover:text-destructive hover:bg-secondary transition-colors"
               >
-                <Trash weight="regular" className="h-5 w-5" />
+                <Trash weight="regular" className="h-6 w-6" />
               </button>
             )}
           </div>
@@ -302,7 +302,7 @@ function RecordCard({
       <div className="px-4 pb-4 space-y-3">
         <Link
           href={`/members/${record.memberId}`}
-          className="inline-block text-sm text-primary hover:underline"
+          className="inline-block text-base text-primary hover:underline"
         >
           {memberName} 성도 정보 보기
         </Link>
@@ -345,8 +345,8 @@ function RecordCard({
         </div>
       ) : (
         record.sharedContent
-          ? <p className="text-base text-foreground/90 leading-relaxed whitespace-pre-wrap">{record.sharedContent}</p>
-          : <p className="text-base text-muted-foreground">공유 심방기록 없음</p>
+          ? <p className="text-xl text-foreground/90 leading-loose whitespace-pre-wrap">{record.sharedContent}</p>
+          : <p className="text-lg text-muted-foreground">공유 심방기록 없음</p>
       )}
 
       {/* 비공개 메모 */}
@@ -446,11 +446,11 @@ function AddRecordForm({ onAdded }: { onAdded: () => void }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-md border bg-background px-4 py-2 text-sm font-medium hover:bg-secondary transition-colors"
+        className="flex items-center gap-1.5 rounded-md border bg-background px-4 py-2.5 text-base font-medium hover:bg-secondary transition-colors"
       >
-        {open ? <CaretUp weight="bold" className="h-4 w-4" /> : <Plus weight="bold" className="h-4 w-4" />}
+        {open ? <CaretUp weight="bold" className="h-5 w-5" /> : <Plus weight="bold" className="h-5 w-5" />}
         심방기록 추가
-        {open ? <CaretUp weight="light" className="h-3 w-3 ml-1 text-muted-foreground" /> : null}
+        {open ? <CaretUp weight="light" className="h-4 w-4 ml-1 text-muted-foreground" /> : null}
       </button>
 
       {open && (
@@ -665,18 +665,18 @@ export default function PastoralListPage() {
       <main className="mx-auto max-w-3xl px-4 py-8">
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold">심방 목록</h1>
+            <h1 className="text-3xl font-bold">심방 목록</h1>
             {hasDigestPermission() && (
               <Link
                 href="/members/pastoral/digest"
-                className="rounded-full border px-3 py-1 text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                className="rounded-full border px-3 py-1.5 text-base text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
               >
                 내용 모아보기
               </Link>
             )}
           </div>
           {!dataLoading && (
-            <span className="text-base text-muted-foreground">총 {records.length}건</span>
+            <span className="text-lg text-muted-foreground">총 {records.length}건</span>
           )}
         </div>
 
@@ -714,8 +714,8 @@ export default function PastoralListPage() {
               <div key={month}>
                 {/* 월 구분선 */}
                 <div className="flex items-center gap-2 mb-3">
-                  <span className="text-base font-semibold text-muted-foreground">{month}</span>
-                  <span className="text-sm text-muted-foreground/70 bg-muted rounded-full px-2 py-0.5">
+                  <span className="text-lg font-semibold text-muted-foreground">{month}</span>
+                  <span className="text-base text-muted-foreground/70 bg-muted rounded-full px-2.5 py-0.5">
                     {recs.length}건
                   </span>
                   <div className="flex-1 h-px bg-border" />
