@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   Cross,
@@ -71,6 +71,118 @@ function StatBar({ label, count, total, color = "bg-primary", members, expanded,
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// 서울 구별 실제 경계 지도(choropleth) — 색 농도 ∝ 인원, 누르면 해당 구 성도 표시.
+type GeoFeature = { properties: { name: string }; geometry: { type: string; coordinates: number[][][] | number[][][][] } };
+function SeoulDistrictMap({ items }: { items: StatItem[] }) {
+  const [geo, setGeo] = useState<GeoFeature[] | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/data/seoul-districts.geo.json")
+      .then((r) => r.json())
+      .then((g) => { if (alive) setGeo(g.features ?? []); })
+      .catch(() => { if (alive) setGeo([]); });
+    return () => { alive = false; };
+  }, []);
+
+  const byGu = useMemo(() => {
+    const m = new Map<string, StatItem>();
+    for (const it of items) m.set(it.label.replace(/^서울\s/, ""), it);
+    return m;
+  }, [items]);
+  const max = Math.max(1, ...items.map((i) => i.count));
+
+  const shapes = useMemo(() => {
+    if (!geo || geo.length === 0) return null;
+    let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+    const rings = (f: GeoFeature): number[][][] =>
+      f.geometry.type === "Polygon"
+        ? (f.geometry.coordinates as number[][][])
+        : (f.geometry.coordinates as number[][][][]).flat();
+    for (const f of geo) for (const ring of rings(f)) for (const pt of ring) {
+      const lng = pt[0]!, lat = pt[1]!;
+      if (lng < minLng) minLng = lng; if (lng > maxLng) maxLng = lng;
+      if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat;
+    }
+    const W = 1000;
+    const latMid = (minLat + maxLat) / 2;
+    const k = Math.cos((latMid * Math.PI) / 180);
+    const lngSpan = maxLng - minLng, latSpan = maxLat - minLat;
+    const H = Math.round((W * latSpan) / (lngSpan * k));
+    const px = (lng: number) => ((lng - minLng) / lngSpan) * W;
+    const py = (lat: number) => ((maxLat - lat) / latSpan) * H;
+    const list = geo.map((f) => {
+      const rs = rings(f);
+      const d = rs.map((ring) => "M" + ring.map((pt) => `${px(pt[0]!).toFixed(1)} ${py(pt[1]!).toFixed(1)}`).join("L") + "Z").join(" ");
+      // 라벨용 중심: 가장 큰 링의 평균점
+      const big = rs.reduce((a, b) => (b.length > a.length ? b : a), rs[0]!);
+      let sx = 0, sy = 0;
+      for (const pt of big) { sx += px(pt[0]!); sy += py(pt[1]!); }
+      return { name: f.properties.name, d, cx: sx / big.length, cy: sy / big.length };
+    });
+    return { list, W, H };
+  }, [geo]);
+
+  const selected = sel ? byGu.get(sel) : null;
+
+  if (!geo) return <p className="text-sm text-muted-foreground py-8 text-center">지도 불러오는 중...</p>;
+  if (!shapes) return <p className="text-sm text-muted-foreground py-8 text-center">지도를 표시할 수 없습니다.</p>;
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${shapes.W} ${shapes.H}`} className="w-full h-auto" role="img" aria-label="서울 구별 교인 분포 지도">
+        {shapes.list.map((s) => {
+          const count = byGu.get(s.name)?.count ?? 0;
+          const alpha = count === 0 ? 0.05 : 0.18 + 0.82 * (count / max);
+          const isSel = sel === s.name;
+          return (
+            <g key={s.name} onClick={() => setSel(isSel ? null : s.name)} className="cursor-pointer">
+              <path
+                d={s.d}
+                fill={`rgba(22,101,52,${alpha})`}
+                stroke={isSel ? "#f59e0b" : "#ffffff"}
+                strokeWidth={isSel ? 3 : 1}
+              />
+              <text x={s.cx} y={s.cy - 4} textAnchor="middle" className="pointer-events-none"
+                style={{ fontSize: 15, fontWeight: 600, fill: alpha > 0.55 ? "#fff" : "#14361f" }}>
+                {s.name.replace(/구$/, "")}
+              </text>
+              {count > 0 && (
+                <text x={s.cx} y={s.cy + 14} textAnchor="middle" className="pointer-events-none"
+                  style={{ fontSize: 16, fontWeight: 700, fill: alpha > 0.55 ? "#fff" : "#14361f" }}>
+                  {count}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+
+      {selected && (
+        <div className="mt-3 rounded-lg border bg-secondary/30 p-4">
+          <div className="mb-2.5 flex items-center gap-2">
+            <span className="font-semibold text-base">서울 {selected.label.replace(/^서울\s/, "")}</span>
+            <Badge variant="secondary">{selected.count}명</Badge>
+            <button type="button" onClick={() => setSel(null)} className="ml-auto text-xs text-muted-foreground hover:text-foreground">닫기</button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {selected.members.map((m) => (
+              <Link key={m.id} href={`/members/${m.id}`} className="rounded-md border bg-background px-2.5 py-1 text-sm hover:bg-secondary transition-colors">
+                <span className="font-medium">{m.name}</span>
+                {m.position && m.position !== "성도" && (
+                  <span className="text-[10px] text-muted-foreground ml-1">{m.position}</span>
+                )}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="mt-3 text-xs text-muted-foreground">색이 진할수록 교인이 많이 거주하는 구. 구를 누르면 해당 성도가 보입니다.</p>
     </div>
   );
 }
@@ -598,10 +710,18 @@ export default function StatsPage() {
             </Card>
             <Card>
               <CardContent className="p-5">
-                <SectionTitle>지역별 분포 지도 (구·시별 덩어리)</SectionTitle>
-                <RegionMap items={byResidence} />
+                <SectionTitle>서울 구별 분포 지도 (실제 위치)</SectionTitle>
+                <SeoulDistrictMap items={byResidence.filter((i) => i.label.startsWith("서울 "))} />
               </CardContent>
             </Card>
+            {byResidence.some((i) => !i.label.startsWith("서울 ")) && (
+              <Card>
+                <CardContent className="p-5">
+                  <SectionTitle>서울 외 지역 (경기·기타 덩어리)</SectionTitle>
+                  <RegionMap items={byResidence.filter((i) => !i.label.startsWith("서울 "))} />
+                </CardContent>
+              </Card>
+            )}
             <Card>
               <CardContent className="p-5">
                 <SectionTitle>주거지별 상세 (전체 등록교인 기준)</SectionTitle>
