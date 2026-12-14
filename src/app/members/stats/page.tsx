@@ -75,24 +75,30 @@ function StatBar({ label, count, total, color = "bg-primary", members, expanded,
   );
 }
 
-// 서울 구별 실제 경계 지도(choropleth) — 색 농도 ∝ 인원, 누르면 해당 구 성도 표시.
-type GeoFeature = { properties: { name: string }; geometry: { type: string; coordinates: number[][][] | number[][][][] } };
-function SeoulDistrictMap({ items }: { items: StatItem[] }) {
+// 실제 경계 지도(choropleth) — 색 농도 ∝ 인원, 누르면 해당 지역 성도 표시.
+// geoUrl의 feature.properties.key(="서울 관악구"/"경기 용인시")로 거주지 통계와 매칭.
+// 서울 원본 파일처럼 key가 없으면 "서울 "+name 으로 간주.
+type GeoFeature = { properties: { key?: string; label?: string; name?: string }; geometry: { type: string; coordinates: number[][][] | number[][][][] } };
+function DistrictMap({ geoUrl, items, ariaLabel }: { geoUrl: string; items: StatItem[]; ariaLabel: string }) {
   const [geo, setGeo] = useState<GeoFeature[] | null>(null);
   const [sel, setSel] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    fetch("/data/seoul-districts.geo.json")
+    setGeo(null);
+    fetch(geoUrl)
       .then((r) => r.json())
       .then((g) => { if (alive) setGeo(g.features ?? []); })
       .catch(() => { if (alive) setGeo([]); });
     return () => { alive = false; };
-  }, []);
+  }, [geoUrl]);
 
-  const byGu = useMemo(() => {
+  const keyOf = (f: GeoFeature) => f.properties.key ?? `서울 ${f.properties.name ?? ""}`;
+  const labelOf = (f: GeoFeature) => f.properties.label ?? (f.properties.name ?? "").replace(/구$/, "");
+
+  const byKey = useMemo(() => {
     const m = new Map<string, StatItem>();
-    for (const it of items) m.set(it.label.replace(/^서울\s/, ""), it);
+    for (const it of items) m.set(it.label, it);
     return m;
   }, [items]);
   const max = Math.max(1, ...items.map((i) => i.count));
@@ -119,44 +125,44 @@ function SeoulDistrictMap({ items }: { items: StatItem[] }) {
     const list = geo.map((f) => {
       const rs = rings(f);
       const d = rs.map((ring) => "M" + ring.map((pt) => `${px(pt[0]!).toFixed(1)} ${py(pt[1]!).toFixed(1)}`).join("L") + "Z").join(" ");
-      // 라벨용 중심: 가장 큰 링의 평균점
       const big = rs.reduce((a, b) => (b.length > a.length ? b : a), rs[0]!);
-      let sx = 0, sy = 0;
-      for (const pt of big) { sx += px(pt[0]!); sy += py(pt[1]!); }
-      return { name: f.properties.name, d, cx: sx / big.length, cy: sy / big.length };
+      let sx = 0, sy = 0, bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
+      for (const pt of big) {
+        const x = px(pt[0]!), y = py(pt[1]!);
+        sx += x; sy += y;
+        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
+      }
+      const w = bx1 - bx0, h = by1 - by0;
+      return { key: keyOf(f), label: labelOf(f), d, cx: sx / big.length, cy: sy / big.length, w, h };
     });
     return { list, W, H };
   }, [geo]);
 
-  const selected = sel ? byGu.get(sel) : null;
+  const selected = sel ? byKey.get(sel) : null;
 
   if (!geo) return <p className="text-sm text-muted-foreground py-8 text-center">지도 불러오는 중...</p>;
   if (!shapes) return <p className="text-sm text-muted-foreground py-8 text-center">지도를 표시할 수 없습니다.</p>;
 
   return (
     <div>
-      <svg viewBox={`0 0 ${shapes.W} ${shapes.H}`} className="w-full h-auto" role="img" aria-label="서울 구별 교인 분포 지도">
+      <svg viewBox={`0 0 ${shapes.W} ${shapes.H}`} className="w-full h-auto" role="img" aria-label={ariaLabel}>
         {shapes.list.map((s) => {
-          const count = byGu.get(s.name)?.count ?? 0;
+          const count = byKey.get(s.key)?.count ?? 0;
           const alpha = count === 0 ? 0.05 : 0.18 + 0.82 * (count / max);
-          const isSel = sel === s.name;
+          const isSel = sel === s.key;
+          const fs = Math.max(9, Math.min(15, Math.min(s.w, s.h) / 4.5));
+          const showName = s.w > 34 && s.h > 22;
+          const fill = alpha > 0.55 ? "#fff" : "#14361f";
           return (
-            <g key={s.name} onClick={() => setSel(isSel ? null : s.name)} className="cursor-pointer">
-              <path
-                d={s.d}
-                fill={`rgba(22,101,52,${alpha})`}
-                stroke={isSel ? "#f59e0b" : "#ffffff"}
-                strokeWidth={isSel ? 3 : 1}
-              />
-              <text x={s.cx} y={s.cy - 4} textAnchor="middle" className="pointer-events-none"
-                style={{ fontSize: 15, fontWeight: 600, fill: alpha > 0.55 ? "#fff" : "#14361f" }}>
-                {s.name.replace(/구$/, "")}
-              </text>
+            <g key={s.key} onClick={() => setSel(isSel ? null : s.key)} className="cursor-pointer">
+              <path d={s.d} fill={`rgba(22,101,52,${alpha})`} stroke={isSel ? "#f59e0b" : "#ffffff"} strokeWidth={isSel ? 3 : 0.8} />
+              {showName && (
+                <text x={s.cx} y={count > 0 ? s.cy - fs * 0.3 : s.cy + fs * 0.35} textAnchor="middle" className="pointer-events-none"
+                  style={{ fontSize: fs, fontWeight: 600, fill }}>{s.label}</text>
+              )}
               {count > 0 && (
-                <text x={s.cx} y={s.cy + 14} textAnchor="middle" className="pointer-events-none"
-                  style={{ fontSize: 16, fontWeight: 700, fill: alpha > 0.55 ? "#fff" : "#14361f" }}>
-                  {count}
-                </text>
+                <text x={s.cx} y={showName ? s.cy + fs * 0.95 : s.cy + fs * 0.4} textAnchor="middle" className="pointer-events-none"
+                  style={{ fontSize: fs * 1.1, fontWeight: 700, fill }}>{count}</text>
               )}
             </g>
           );
@@ -166,7 +172,7 @@ function SeoulDistrictMap({ items }: { items: StatItem[] }) {
       {selected && (
         <div className="mt-3 rounded-lg border bg-secondary/30 p-4">
           <div className="mb-2.5 flex items-center gap-2">
-            <span className="font-semibold text-base">서울 {selected.label.replace(/^서울\s/, "")}</span>
+            <span className="font-semibold text-base">{selected.label}</span>
             <Badge variant="secondary">{selected.count}명</Badge>
             <button type="button" onClick={() => setSel(null)} className="ml-auto text-xs text-muted-foreground hover:text-foreground">닫기</button>
           </div>
@@ -182,7 +188,7 @@ function SeoulDistrictMap({ items }: { items: StatItem[] }) {
           </div>
         </div>
       )}
-      <p className="mt-3 text-xs text-muted-foreground">색이 진할수록 교인이 많이 거주하는 구. 구를 누르면 해당 성도가 보입니다.</p>
+      <p className="mt-3 text-xs text-muted-foreground">색이 진할수록 교인이 많이 거주. 지역을 누르면 해당 성도가 보입니다.</p>
     </div>
   );
 }
@@ -710,15 +716,29 @@ export default function StatsPage() {
             </Card>
             <Card>
               <CardContent className="p-5">
-                <SectionTitle>서울 구별 분포 지도 (실제 위치)</SectionTitle>
-                <SeoulDistrictMap items={byResidence.filter((i) => i.label.startsWith("서울 "))} />
+                <SectionTitle>수도권 분포 지도 (서울+경기 · 실제 위치)</SectionTitle>
+                <DistrictMap
+                  geoUrl="/data/capital-region.geo.json"
+                  items={byResidence.filter((i) => i.label.startsWith("서울 ") || i.label.startsWith("경기 "))}
+                  ariaLabel="수도권(서울·경기) 교인 분포 지도"
+                />
               </CardContent>
             </Card>
-            {byResidence.some((i) => !i.label.startsWith("서울 ")) && (
+            <Card>
+              <CardContent className="p-5">
+                <SectionTitle>서울 구별 분포 지도 (상세)</SectionTitle>
+                <DistrictMap
+                  geoUrl="/data/seoul-districts.geo.json"
+                  items={byResidence.filter((i) => i.label.startsWith("서울 "))}
+                  ariaLabel="서울 구별 교인 분포 지도"
+                />
+              </CardContent>
+            </Card>
+            {byResidence.some((i) => !i.label.startsWith("서울 ") && !i.label.startsWith("경기 ")) && (
               <Card>
                 <CardContent className="p-5">
-                  <SectionTitle>서울 외 지역 (경기·기타 덩어리)</SectionTitle>
-                  <RegionMap items={byResidence.filter((i) => !i.label.startsWith("서울 "))} />
+                  <SectionTitle>그 외 지역 (충남·전남·미입력 등)</SectionTitle>
+                  <RegionMap items={byResidence.filter((i) => !i.label.startsWith("서울 ") && !i.label.startsWith("경기 "))} />
                 </CardContent>
               </Card>
             )}
