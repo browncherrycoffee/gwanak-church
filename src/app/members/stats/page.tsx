@@ -75,6 +75,85 @@ function StatBar({ label, count, total, color = "bg-primary", members, expanded,
   );
 }
 
+// 지역(구·시)별 덩어리 지도 — 면적 ∝ 인원, 색 농도 ∝ 밀도. 누르면 해당 지역 성도 표시.
+function RegionMap({ items }: { items: StatItem[] }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const max = Math.max(...items.map((i) => i.count), 1);
+  const selected = items.find((i) => i.label === sel) ?? null;
+  // 블록 한 변 길이: 면적이 인원수에 비례하도록 sqrt 사용 (72~168px)
+  const side = (c: number) => Math.round(72 + 96 * Math.sqrt(c / max));
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2 items-start">
+        {items.map((item) => {
+          const s = side(item.count);
+          const isMissing = item.label === "미입력";
+          const alpha = isMissing ? 0.14 : 0.2 + 0.8 * (item.count / max);
+          const dark = !isMissing && alpha > 0.55;
+          const isSel = sel === item.label;
+          const short = item.label.replace(/^(서울|경기)\s/, "");
+          const region = /^(서울|경기)\s/.exec(item.label)?.[1] ?? "";
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => setSel(isSel ? null : item.label)}
+              title={`${item.label} ${item.count}명`}
+              style={{
+                width: s,
+                height: s,
+                backgroundColor: isMissing ? `rgba(156,163,175,${alpha})` : `rgba(22,101,52,${alpha})`,
+                color: dark ? "#ffffff" : "#14361f",
+                outline: isSel ? "3px solid #f59e0b" : "none",
+                outlineOffset: "1px",
+              }}
+              className="flex flex-col items-center justify-center rounded-lg p-1.5 text-center shrink-0 transition-transform hover:scale-[1.04]"
+            >
+              {region && (
+                <span className="opacity-70 leading-none" style={{ fontSize: Math.max(10, s / 11) }}>{region}</span>
+              )}
+              <span className="font-semibold leading-tight break-keep" style={{ fontSize: Math.max(12, Math.min(17, s / 8)) }}>{short}</span>
+              <span className="font-bold leading-none mt-0.5" style={{ fontSize: Math.max(15, Math.min(26, s / 5)) }}>{item.count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {selected && (
+        <div className="mt-4 rounded-lg border bg-secondary/30 p-4">
+          <div className="mb-2.5 flex items-center gap-2">
+            <span className="font-semibold text-base">{selected.label}</span>
+            <Badge variant="secondary">{selected.count}명</Badge>
+            <button
+              type="button"
+              onClick={() => setSel(null)}
+              className="ml-auto text-xs text-muted-foreground hover:text-foreground"
+            >
+              닫기
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {selected.members.map((m) => (
+              <Link
+                key={m.id}
+                href={`/members/${m.id}`}
+                className="rounded-md border bg-background px-2.5 py-1 text-sm hover:bg-secondary transition-colors"
+              >
+                <span className="font-medium">{m.name}</span>
+                {m.position && m.position !== "성도" && (
+                  <span className="text-[10px] text-muted-foreground ml-1">{m.position}</span>
+                )}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="mt-3 text-xs text-muted-foreground">덩어리 크기는 인원수, 색이 진할수록 많이 거주. 누르면 해당 지역 성도가 보입니다.</p>
+    </div>
+  );
+}
+
 const genderColors = new Map([
   ["남", "#3b82f6"],   // blue-500
   ["여", "#fb7185"],   // rose-400
@@ -515,6 +594,12 @@ export default function StatsPage() {
                   onToggle={toggle}
                   keyPrefix="res:"
                 />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-5">
+                <SectionTitle>지역별 분포 지도 (구·시별 덩어리)</SectionTitle>
+                <RegionMap items={byResidence} />
               </CardContent>
             </Card>
             <Card>
