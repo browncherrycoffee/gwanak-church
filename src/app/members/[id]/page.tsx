@@ -99,7 +99,6 @@ export default function MemberDetailPage({
   // 심방 공유기록 기본 양식 (안효상 장로님 양식 참고)
   const [visitDate, setVisitDate] = useState("");
   const [visitShared, setVisitShared] = useState(PASTORAL_SHARED_TEMPLATE);
-  const [visitPrivate, setVisitPrivate] = useState("");
   const [visitError, setVisitError] = useState<string | null>(null);
   const [editingVisitId, setEditingVisitId] = useState<string | null>(null);
   const [editingVisitDate, setEditingVisitDate] = useState("");
@@ -222,8 +221,8 @@ export default function MemberDetailPage({
   const memberVisits = pastoralRecords.filter((r) => r.memberId === member.id);
 
   const handleAddVisit = async () => {
-    if (!visitShared.trim() && !visitPrivate.trim()) {
-      setVisitError("공유 심방기록 또는 비공개 메모 중 하나는 입력해야 합니다.");
+    if (!visitShared.trim()) {
+      setVisitError("심방 내용을 입력하세요.");
       return;
     }
     try {
@@ -233,8 +232,7 @@ export default function MemberDetailPage({
         body: JSON.stringify({
           memberId: member.id,
           visitedAt: visitDate || null,
-          sharedContent: visitShared.trim() || undefined,
-          privateNote: visitPrivate.trim() || undefined,
+          sharedContent: visitShared.trim(),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -245,7 +243,6 @@ export default function MemberDetailPage({
       setVisitError(null);
       setVisitDate("");
       setVisitShared(PASTORAL_SHARED_TEMPLATE);
-      setVisitPrivate("");
       setShowVisitForm(false);
       loadPastoral();
     } catch {
@@ -763,7 +760,7 @@ export default function MemberDetailPage({
                   variant="ghost"
                   size="sm"
                   className="h-9 px-3 text-sm"
-                  onClick={() => { setShowVisitForm((v) => !v); setVisitDate(""); setVisitShared(PASTORAL_SHARED_TEMPLATE); setVisitPrivate(""); setVisitError(null); }}
+                  onClick={() => { setShowVisitForm((v) => !v); setVisitDate(""); setVisitShared(PASTORAL_SHARED_TEMPLATE); setVisitError(null); }}
                 >
                   <Plus weight="bold" className="h-3.5 w-3.5 mr-1" />
                   추가
@@ -784,40 +781,29 @@ export default function MemberDetailPage({
                     />
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground mb-1">공유 심방기록</p>
+                    <p className="text-xs text-muted-foreground mb-1">심방 내용</p>
                     <textarea
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring"
-                      rows={3}
-                      placeholder="공유할 심방 내용을 입력하세요"
+                      rows={10}
+                      placeholder="심방 내용을 입력하세요"
                       value={visitShared}
                       onChange={(e) => setVisitShared(e.target.value)}
                     />
-                    <p className="text-[11px] text-muted-foreground mt-0.5">관리자·목사님·장로님·집사님이 열람할 수 있습니다.</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">비공개 심방메모 (선택)</p>
-                    <textarea
-                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring"
-                      rows={3}
-                      placeholder="비공개로 남길 메모가 있으면 입력하세요"
-                      value={visitPrivate}
-                      onChange={(e) => setVisitPrivate(e.target.value)}
-                    />
-                    <p className="text-[11px] text-muted-foreground mt-0.5">작성자 본인·담임목사님·관리자만 열람할 수 있습니다.</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">관리자·목사님·장로님이 열람하며, 집사님은 본인이 작성한 기록만 보실 수 있습니다.</p>
                   </div>
                   <div className="flex gap-2 justify-end">
                     <Button
                       variant="outline"
                       size="sm"
                       className="h-9 text-sm"
-                      onClick={() => { setShowVisitForm(false); setVisitDate(""); setVisitShared(PASTORAL_SHARED_TEMPLATE); setVisitPrivate(""); setVisitError(null); }}
+                      onClick={() => { setShowVisitForm(false); setVisitDate(""); setVisitShared(PASTORAL_SHARED_TEMPLATE); setVisitError(null); }}
                     >
                       취소
                     </Button>
                     <Button
                       size="sm"
                       className="h-9 text-sm"
-                      disabled={!visitShared.trim() && !visitPrivate.trim()}
+                      disabled={!visitShared.trim()}
                       onClick={handleAddVisit}
                     >
                       저장

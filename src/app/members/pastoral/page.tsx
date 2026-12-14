@@ -402,7 +402,6 @@ function AddRecordForm({ onAdded }: { onAdded: () => void }) {
   const [memberId, setMemberId] = useState("");
   const [visitedAt, setVisitedAt] = useState(todayIso());
   const [sharedContent, setSharedContent] = useState(PASTORAL_SHARED_TEMPLATE);
-  const [privateNote, setPrivateNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -413,8 +412,8 @@ function AddRecordForm({ onAdded }: { onAdded: () => void }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!memberId) { setError("대상 교인을 선택하세요."); return; }
-    if (!sharedContent.trim() && !privateNote.trim()) {
-      setError("공유 심방기록 또는 비공개 메모 중 하나는 입력해야 합니다.");
+    if (!sharedContent.trim()) {
+      setError("심방 내용을 입력하세요.");
       return;
     }
     setSaving(true);
@@ -423,7 +422,7 @@ function AddRecordForm({ onAdded }: { onAdded: () => void }) {
       const res = await fetch("/api/pastoral", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId, visitedAt, sharedContent, privateNote }),
+        body: JSON.stringify({ memberId, visitedAt, sharedContent }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({})) as { error?: string };
@@ -434,7 +433,6 @@ function AddRecordForm({ onAdded }: { onAdded: () => void }) {
       setMemberId("");
       setVisitedAt(todayIso());
       setSharedContent(PASTORAL_SHARED_TEMPLATE);
-      setPrivateNote("");
       onAdded();
     } finally {
       setSaving(false);
@@ -485,25 +483,13 @@ function AddRecordForm({ onAdded }: { onAdded: () => void }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">공유 심방기록</label>
-            <p className="text-xs text-muted-foreground">관리자·목사님·장로님·집사님이 열람할 수 있습니다.</p>
+            <label className="text-sm font-medium">심방 내용</label>
+            <p className="text-xs text-muted-foreground">관리자·목사님·장로님이 열람하며, 집사님은 본인이 작성한 기록만 보실 수 있습니다.</p>
             <textarea
               value={sharedContent}
               onChange={(e) => setSharedContent(e.target.value)}
-              rows={4}
-              placeholder="심방 내용을 입력하세요 (선택)"
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">비공개 심방메모 (선택)</label>
-            <p className="text-xs text-muted-foreground">작성자 본인·담임목사님·관리자만 열람할 수 있습니다.</p>
-            <textarea
-              value={privateNote}
-              onChange={(e) => setPrivateNote(e.target.value)}
-              rows={3}
-              placeholder="비공개 메모를 입력하세요 (선택)"
+              rows={10}
+              placeholder="심방 내용을 입력하세요"
               className="w-full rounded-md border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
