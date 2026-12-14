@@ -545,11 +545,24 @@ export default function PastoralListPage() {
   const [records, setRecords] = useState<PastoralRecord[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState("");
+  // 글자 크기 단계: 0=기본, 1=더 크게, 2=더더 크게 (심방 목록 전용, localStorage 저장)
+  const [fontScale, setFontScale] = useState(0);
 
   // mount 시 authInfo 로드
   useEffect(() => {
     loadAuthInfo().finally(() => setAuthLoading(false));
   }, []);
+
+  // 저장된 글자 크기 복원
+  useEffect(() => {
+    const saved = Number(localStorage.getItem("pastoral-font-scale"));
+    if (saved === 1 || saved === 2) setFontScale(saved);
+  }, []);
+
+  const changeFontScale = (n: number) => {
+    setFontScale(n);
+    try { localStorage.setItem("pastoral-font-scale", String(n)); } catch { /* 무시 */ }
+  };
 
   const canView = !authLoading && hasViewPermission();
 
@@ -680,6 +693,26 @@ export default function PastoralListPage() {
           )}
         </div>
 
+        {/* 글자 크기 조정 — 목사·장로님 가독성 (선택이 이 기기에 저장됨) */}
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <span className="text-base text-muted-foreground">글자 크기</span>
+          {["기본", "더 크게", "더더 크게"].map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => changeFontScale(i)}
+              aria-pressed={fontScale === i}
+              className={`rounded-md border px-3 py-1.5 text-base transition-colors ${
+                fontScale === i
+                  ? "bg-primary text-primary-foreground border-primary font-semibold"
+                  : "text-muted-foreground hover:bg-secondary"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* 새 기록 추가 폼 */}
         <AddRecordForm onAdded={fetchRecords} />
 
@@ -709,7 +742,10 @@ export default function PastoralListPage() {
         )}
 
         {!dataLoading && !dataError && records.length > 0 && (
-          <div className="space-y-8">
+          <div
+            className="space-y-8"
+            style={fontScale > 0 ? { zoom: fontScale === 1 ? 1.2 : 1.45 } : undefined}
+          >
             {Array.from(grouped.entries()).map(([month, recs]) => (
               <div key={month}>
                 {/* 월 구분선 */}
