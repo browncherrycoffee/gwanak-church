@@ -60,10 +60,23 @@ export default function PastoralDigestPage() {
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState("");
   const [query, setQuery] = useState("");
+  // 글자 크기 단계: 0=기본, 1=더 크게, 2=더더 크게 (심방 목록과 동일 설정 공유)
+  const [fontScale, setFontScale] = useState(0);
 
   useEffect(() => {
     loadAuthInfo().finally(() => setAuthLoading(false));
   }, []);
+
+  // 저장된 글자 크기 복원 (심방 목록과 같은 키 공유)
+  useEffect(() => {
+    const saved = Number(localStorage.getItem("pastoral-font-scale"));
+    if (saved === 1 || saved === 2) setFontScale(saved);
+  }, []);
+
+  const changeFontScale = (n: number) => {
+    setFontScale(n);
+    try { localStorage.setItem("pastoral-font-scale", String(n)); } catch { /* 무시 */ }
+  };
 
   const canView = !authLoading && hasDigestPermission();
 
@@ -168,14 +181,34 @@ export default function PastoralDigestPage() {
 
       <main className="mx-auto max-w-3xl px-4 py-8">
         <div className="mb-2 flex items-center justify-between">
-          <h1 className="text-xl font-bold">심방 내용 모아보기</h1>
+          <h1 className="text-3xl font-bold">심방 내용 모아보기</h1>
           {!dataLoading && (
-            <span className="text-sm text-muted-foreground">총 {filtered.length}건</span>
+            <span className="text-lg text-muted-foreground">총 {filtered.length}건</span>
           )}
         </div>
-        <p className="mb-5 text-xs text-muted-foreground">
+        <p className="mb-5 text-sm text-muted-foreground">
           관리자·목사님·장로님만 열람할 수 있는 읽기 전용 페이지입니다. (전체 심방기록)
         </p>
+
+        {/* 글자 크기 조정 — 심방 목록과 동일 설정 공유 */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-base text-muted-foreground">글자 크기</span>
+          {["기본", "더 크게", "더더 크게"].map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => changeFontScale(i)}
+              aria-pressed={fontScale === i}
+              className={`rounded-md border px-3 py-1.5 text-base transition-colors ${
+                fontScale === i
+                  ? "bg-primary text-primary-foreground border-primary font-semibold"
+                  : "text-muted-foreground hover:bg-secondary"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
         {/* 검색 */}
         <div className="relative mb-6">
@@ -219,12 +252,15 @@ export default function PastoralDigestPage() {
         )}
 
         {!dataLoading && !dataError && filtered.length > 0 && (
-          <div className="space-y-8">
+          <div
+            className="space-y-8"
+            style={fontScale > 0 ? { zoom: fontScale === 1 ? 1.2 : 1.45 } : undefined}
+          >
             {Array.from(grouped.entries()).map(([month, recs]) => (
               <div key={month}>
                 <div className="flex items-center gap-2 mb-3">
-                  <span className="text-xs font-semibold text-muted-foreground">{month}</span>
-                  <span className="text-xs text-muted-foreground/60 bg-muted rounded-full px-2 py-0.5">
+                  <span className="text-base font-semibold text-muted-foreground">{month}</span>
+                  <span className="text-sm text-muted-foreground/70 bg-muted rounded-full px-2.5 py-0.5">
                     {recs.length}건
                   </span>
                   <div className="flex-1 h-px bg-border" />
@@ -236,42 +272,42 @@ export default function PastoralDigestPage() {
                       <div className="flex items-baseline gap-2 flex-wrap">
                         <Link
                           href={`/members/${r.memberId}`}
-                          className="font-semibold text-base hover:text-primary transition-colors"
+                          className="font-semibold text-xl hover:text-primary transition-colors"
                         >
                           {r.memberName}
                         </Link>
                         {r.nanumjo && (
-                          <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">
+                          <span className="text-sm text-muted-foreground bg-muted rounded-full px-2 py-0.5">
                             {r.nanumjo}
                           </span>
                         )}
                         {r.visitedAt && (
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-base text-muted-foreground">
                             {formatDate(r.visitedAt)}
                           </span>
                         )}
-                        <span className="text-xs text-muted-foreground ml-auto">
+                        <span className="text-base text-muted-foreground ml-auto">
                           {r.authorName} 작성
                         </span>
                       </div>
                       {r.sharedContent && (
-                        <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap">
+                        <p className="text-lg text-foreground/90 leading-loose whitespace-pre-wrap">
                           {r.sharedContent}
                         </p>
                       )}
                       {r.privateNotes.map((n) => (
                         <div
                           key={n.id}
-                          className="bg-yellow-50 border border-yellow-200 rounded-md p-3 text-sm"
+                          className="bg-yellow-50 border border-yellow-200 rounded-md p-3 text-base"
                         >
                           <div className="flex items-center gap-2 mb-1">
-                            <Lock weight="fill" className="h-3.5 w-3.5 text-yellow-600 shrink-0" />
-                            <span className="text-xs font-semibold text-yellow-700">비공개</span>
-                            <span className="text-xs text-muted-foreground ml-auto">
+                            <Lock weight="fill" className="h-4 w-4 text-yellow-600 shrink-0" />
+                            <span className="text-sm font-semibold text-yellow-700">비공개</span>
+                            <span className="text-sm text-muted-foreground ml-auto">
                               {n.authorName} · {formatDate(n.createdAt.slice(0, 10))}
                             </span>
                           </div>
-                          <p className="text-sm text-foreground/80 whitespace-pre-wrap">
+                          <p className="text-lg text-foreground/90 whitespace-pre-wrap leading-loose">
                             {n.content}
                           </p>
                         </div>
