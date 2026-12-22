@@ -14,6 +14,7 @@ import {
   Check,
   X,
   Lock,
+  MagnifyingGlass,
 } from "@phosphor-icons/react";
 import { getMembers, subscribe, getAuthInfo, loadAuthInfo, subscribeAuth, subscribeServerUpdate } from "@/lib/member-store";
 import { PASTORAL_SHARED_TEMPLATE } from "@/lib/pastoral-template";
@@ -533,6 +534,8 @@ export default function PastoralListPage() {
   const [dataError, setDataError] = useState("");
   // 글자 크기 단계: 0=기본, 1=더 크게, 2=더더 크게 (심방 목록 전용, localStorage 저장)
   const [fontScale, setFontScale] = useState(0);
+  // 이름·작성자·내용 검색
+  const [query, setQuery] = useState("");
 
   // mount 시 authInfo 로드
   useEffect(() => {
@@ -590,9 +593,20 @@ export default function PastoralListPage() {
     return m?.name ?? memberId;
   }, [members]);
 
+  // 이름·작성자·내용 검색 — 공백 무시 부분 일치 (모아보기와 동일 규칙)
+  const q = query.trim().replace(/\s+/g, "");
+  const visibleRecords = q
+    ? records.filter(
+        (r) =>
+          memberName(r.memberId).replace(/\s+/g, "").includes(q) ||
+          r.authorName.replace(/\s+/g, "").includes(q) ||
+          (r.sharedContent ?? "").replace(/\s+/g, "").includes(q),
+      )
+    : records;
+
   // 월별 그룹핑
   const grouped = new Map<string, PastoralRecord[]>();
-  for (const r of records) {
+  for (const r of visibleRecords) {
     const key = monthLabel(r.visitedAt ?? r.createdAt.slice(0, 10));
     const existing = grouped.get(key);
     if (existing) existing.push(r);
@@ -675,7 +689,7 @@ export default function PastoralListPage() {
             )}
           </div>
           {!dataLoading && (
-            <span className="text-lg text-muted-foreground">총 {records.length}건</span>
+            <span className="text-lg text-muted-foreground">총 {visibleRecords.length}건</span>
           )}
         </div>
 
@@ -697,6 +711,30 @@ export default function PastoralListPage() {
               {label}
             </button>
           ))}
+        </div>
+
+        {/* 검색 — 고령 사용자 가독성: 크게 (모아보기와 동일) */}
+        <div className="relative mb-5">
+          <MagnifyingGlass
+            weight="bold"
+            className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="이름으로 검색 (작성자·내용도 가능)"
+            className="flex h-12 w-full rounded-lg border-2 bg-background pl-11 pr-10 py-2 text-lg placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground hover:text-foreground"
+            >
+              <X weight="bold" className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {/* 새 기록 추가 폼 */}
@@ -723,11 +761,13 @@ export default function PastoralListPage() {
         )}
 
         {/* 기록 목록 */}
-        {!dataLoading && !dataError && records.length === 0 && (
-          <div className="py-12 text-center text-sm text-muted-foreground">심방 기록이 없습니다.</div>
+        {!dataLoading && !dataError && visibleRecords.length === 0 && (
+          <div className="py-12 text-center text-base text-muted-foreground">
+            {q ? "검색 결과가 없습니다." : "심방 기록이 없습니다."}
+          </div>
         )}
 
-        {!dataLoading && !dataError && records.length > 0 && (
+        {!dataLoading && !dataError && visibleRecords.length > 0 && (
           <div
             className="space-y-8"
             style={fontScale > 0 ? { zoom: fontScale === 1 ? 1.2 : 1.45 } : undefined}
