@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   Cross, ArrowLeft, Printer, TextAa, X, Users, ListBullets,
-  Plus, PencilSimple, Check, Trash, Buildings,
+  Plus, PencilSimple, Check, Trash, Buildings, MagnifyingGlass,
 } from "@phosphor-icons/react";
 import {
   getMembers, subscribe, updateMember,
@@ -480,6 +480,8 @@ export default function PrayerListPage() {
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [view, setView] = useState<"all" | "group" | "dept">("all");
   const [addingGroup, setAddingGroup] = useState<string | null>(null);
+  // 이름 검색 — 입력 시 보기 모드와 무관하게 일치 성도만 표시 (드래그로 찾는 수고 제거)
+  const [query, setQuery] = useState("");
 
   const members = useSyncExternalStore(subscribe, getMembers, getMembers);
   const auth = useSyncExternalStore(subscribeAuth, getAuthInfo, getAuthInfo);
@@ -573,6 +575,10 @@ export default function PrayerListPage() {
   const currentScrollFn = view === "group" ? scrollToGroup : scrollToDept;
   const currentIdPrefix = view === "group" ? "jo-" : "dept-";
 
+  // 이름 검색 결과 (공백 무시, 부분 일치)
+  const q = query.trim().replace(/\s+/g, "");
+  const searched = q ? active.filter((m) => m.name.replace(/\s+/g, "").includes(q)) : null;
+
   return (
     <div className="min-h-screen">
       <header className="border-b bg-background no-print">
@@ -639,6 +645,29 @@ export default function PrayerListPage() {
                 부서별
               </button>
             </div>
+            {/* 이름 검색 */}
+            <div className="relative flex-1 min-w-[150px] sm:max-w-[220px]">
+              <MagnifyingGlass
+                weight="light"
+                className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="이름 검색"
+                className="h-9 w-full rounded-md border bg-background pl-8 pr-8 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                >
+                  <X weight="bold" className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
             <div className="h-5 w-px bg-border" />
             <TextAa weight="light" className="h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="flex items-center gap-1">
@@ -662,8 +691,36 @@ export default function PrayerListPage() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-8">
+        {/* ─── 이름 검색 결과 (모든 보기 공통) ──────────────────────────── */}
+        {searched && (
+          <>
+            <div className="mb-6 flex items-center justify-between no-print">
+              <h1 className="text-xl font-bold">&ldquo;{query.trim()}&rdquo; 검색 결과</h1>
+              <span className="text-sm text-muted-foreground">{searched.length}명</span>
+            </div>
+            {searched.length === 0 ? (
+              <p className="py-12 text-center text-sm text-muted-foreground">
+                일치하는 활동 교인이 없습니다.
+              </p>
+            ) : (
+              <div className="divide-y">
+                {searched.map((member, idx) => (
+                  <MemberPrayerRow
+                    key={member.id}
+                    member={member}
+                    idx={idx}
+                    sizeIdx={sizeIdx}
+                    onSelect={setSelectedMemberId}
+                    showNum={false}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
         {/* ─── 전교인 보기 ───────────────────────────────────────────────── */}
-        {view === "all" && (
+        {!searched && view === "all" && (
           <>
             <div className="mb-6 flex items-center justify-between no-print">
               <h1 className="text-xl font-bold">기도 목록</h1>
@@ -687,7 +744,7 @@ export default function PrayerListPage() {
         )}
 
         {/* ─── 나눔조별 / 부서별 보기 ────────────────────────────────────── */}
-        {(view === "group" || view === "dept") && (
+        {!searched && (view === "group" || view === "dept") && (
           <>
             {/* 바로가기 — 상단 고정 */}
             <nav className="no-print sticky top-0 z-30 -mx-4 mb-5 border-b bg-background/95 px-4 py-2.5 backdrop-blur">
