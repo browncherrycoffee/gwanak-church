@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Cross, ArrowLeft, Lock, MagnifyingGlass } from "@phosphor-icons/react";
+import { Cross, ArrowLeft, Lock, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { getAuthInfo, loadAuthInfo, subscribeAuth, subscribeServerUpdate } from "@/lib/member-store";
 
 // 심방 내용 모아보기 — 관리자·목사·장로 전용 (2026-12-10 담임목사 요청).
@@ -112,13 +112,14 @@ export default function PastoralDigestPage() {
     return subscribeServerUpdate(() => fetchRecords());
   }, [canView, fetchRecords]);
 
-  const q = query.trim();
+  // 공백 무시 부분 일치 — "임 정우"/"임정우" 모두 매칭 (기도 목록 검색과 동일 규칙)
+  const q = query.trim().replace(/\s+/g, "");
   const filtered = q
     ? records.filter(
         (r) =>
-          r.memberName.includes(q) ||
-          r.authorName.includes(q) ||
-          (r.sharedContent ?? "").includes(q),
+          r.memberName.replace(/\s+/g, "").includes(q) ||
+          r.authorName.replace(/\s+/g, "").includes(q) ||
+          (r.sharedContent ?? "").replace(/\s+/g, "").includes(q),
       )
     : records;
 
@@ -210,19 +211,28 @@ export default function PastoralDigestPage() {
           ))}
         </div>
 
-        {/* 검색 */}
+        {/* 검색 — 고령 사용자 가독성: 크게 */}
         <div className="relative mb-6">
           <MagnifyingGlass
-            weight="light"
-            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            weight="bold"
+            className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
           />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="이름·작성자·내용 검색"
-            className="flex h-10 w-full rounded-md border bg-background pl-9 pr-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            placeholder="이름으로 검색 (작성자·내용도 가능)"
+            className="flex h-12 w-full rounded-lg border-2 bg-background pl-11 pr-10 py-2 text-lg placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground hover:text-foreground"
+            >
+              <X weight="bold" className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {dataLoading && (
